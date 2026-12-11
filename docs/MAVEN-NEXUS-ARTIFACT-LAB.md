@@ -2,22 +2,107 @@
 
 This lab extends the FOMA Student Management Web project: build an executable Spring Boot JAR, run it without Maven, publish it to Nexus, retrieve it, and run the retrieved artifact.
 
-## 1. Prerequisites
+## 1. Prerequisites and installation (Ubuntu 22.04/24.04)
 
-- JDK 17+
-- Maven 3.8+
-- Docker Engine with the Compose plugin
-- At least 4 GB RAM available to Docker is recommended for a comfortable local lab
-- Ports 8080 (Jenkins, if installed) and 8081 (Nexus) must be available on the host
+Use an Ubuntu machine or Ubuntu on WSL2. These commands install Java 17, Maven, Docker Engine and the Docker Compose plugin. Run the commands in order.
 
-Check the tools:
+### Update Ubuntu
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y ca-certificates curl gnupg
+```
+
+### Install Java 17 (JDK)
+
+```bash
+sudo apt install -y openjdk-17-jdk
+java -version
+javac -version
+```
+
+Expected: Java 17 is reported. The JDK includes the Java compiler as well as the runtime needed to build and run the Spring Boot application.
+
+### Install Maven
+
+```bash
+sudo apt install -y maven
+mvn -version
+```
+
+Maven should report its version and show that it is using Java 17. If it reports a different Java version, check `java -version` and `echo $JAVA_HOME`.
+
+### Install Docker Engine and Docker Compose plugin (official Docker APT repository)
+
+Remove conflicting distribution packages if they are installed. This does not delete Docker volumes, but do not remove packages on a machine with a managed Docker installation unless you understand its setup:
+
+```bash
+sudo apt remove -y docker.io docker-doc docker-compose podman-docker containerd runc
+```
+
+Add Docker's official signing key and APT repository:
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+```
+
+Install Docker Engine, CLI, container runtime, Buildx and Compose plugin:
+
+```bash
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Enable and start Docker:
+
+```bash
+sudo systemctl enable --now docker
+sudo systemctl status docker
+```
+
+Verify Docker and Compose:
+
+```bash
+sudo docker --version
+sudo docker compose version
+sudo docker run hello-world
+```
+
+Optional: run Docker without typing `sudo`:
+
+```bash
+sudo usermod -aG docker "$USER"
+```
+
+Log out and log back in (or restart the WSL distribution) for the group change to take effect. Then verify with `docker ps`. **Security note:** membership in the `docker` group grants root-level privileges on the host. Only add trusted users.
+
+### Verify all prerequisites
 
 ```bash
 java -version
+javac -version
 mvn -version
 docker --version
 docker compose version
 ```
+
+You should have Java 17+, Maven, Docker Engine and the Docker Compose plugin before continuing. Keep your Ubuntu installation and Docker packages updated.
+
+### Resource and port checks
+
+- Allow at least 4 GB RAM for Docker/Nexus if possible; Nexus may need several minutes on first startup.
+- Host port 8081 must be free for Nexus. Jenkins can continue using 8080.
+- Check port usage with `sudo ss -ltnp | grep -E ':8080|:8081'`.
+- If using WSL2, run Docker commands in the Ubuntu environment where Docker Engine is installed and make sure systemd is enabled if you plan to use `systemctl`.
 
 ## 2. Start Nexus Repository Manager in Docker
 
