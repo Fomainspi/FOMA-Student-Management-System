@@ -9,7 +9,7 @@ A browser-based Java teaching project featuring student create/list/search/edit/
 - Docker Engine (for the Nexus lab)
 - Internet access on the first build to download dependencies
 
-Check: `java -version`, `mvn -version`, `docker --version` and `docker compose version`.
+Check: `java -version`, `mvn -version` and `docker --version`.
 
 ## Requirements and Ubuntu installation
 
