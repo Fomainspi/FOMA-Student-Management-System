@@ -1,0 +1,15 @@
+<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${pageTitle})}"></head><body class="app-bg">
+<nav th:replace="~{fragments/layout :: navbar}"></nav><main class="container py-5 form-container">
+<a class="back-link" th:href="@{/}"><i class="bi bi-arrow-left me-2"></i>Back to dashboard</a>
+<section class="content-card mt-3"><p class="eyebrow mb-2">STUDENT RECORD</p><h1 class="page-title mb-1" th:text="${pageTitle}">Add student</h1>
+<p class="text-secondary mb-4">Enter the learner's details below.</p>
+<form method="post" th:action="@{/students}" th:object="${student}"><input type="hidden" th:field="*{id}">
+<div class="mb-3"><label class="form-label" for="fullName">Full name</label><input class="form-control form-control-lg" id="fullName" th:field="*{fullName}" placeholder="e.g. Ada Lovelace" th:classappend="${#fields.hasErrors('fullName')}?'is-invalid'">
+<div class="invalid-feedback" th:errors="*{fullName}"></div></div>
+<div class="mb-3"><label class="form-label" for="email">Email address</label><input class="form-control form-control-lg" id="email" type="email" th:field="*{email}" placeholder="name@example.com" th:classappend="${#fields.hasErrors('email')}?'is-invalid'">
+<div class="invalid-feedback" th:errors="*{email}"></div></div>
+<div class="mb-4"><label class="form-label" for="course">Course</label><select class="form-select form-select-lg" id="course" th:field="*{course}" th:classappend="${#fields.hasErrors('course')}?'is-invalid'">
+<option value="">Select a course</option><option>DevOps from Zero to Production</option><option>Linux for DevOps</option><option>Docker and Kubernetes</option><option>Cloud and AWS</option><option>Other</option></select><div class="invalid-feedback" th:errors="*{course}"></div></div>
+<button class="btn btn-brand" type="submit"><i class="bi bi-check2 me-2"></i>Save student</button> <a class="btn btn-light px-4" th:href="@{/}">Cancel</a></form>
+</section></main><footer th:replace="~{fragments/layout :: footer}"></footer></body></html>
