@@ -1,0 +1,24 @@
+<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dashboard')}"></head><body class="app-bg">
+<nav th:replace="~{fragments/layout :: navbar}"></nav><main class="container py-5">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div>
+<p class="eyebrow mb-2">FOMA ACADEMY / ADMINISTRATION</p><h1 class="page-title mb-1">Student dashboard</h1>
+<p class="text-secondary mb-0">Manage your learners and their course information.</p></div>
+<a class="btn btn-brand" th:href="@{/students/new}"><i class="bi bi-plus-lg me-2"></i>Add student</a></div>
+<div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+<div class="row g-3 mb-4"><div class="col-sm-6 col-lg-4"><div class="stat-card">
+<div class="stat-icon"><i class="bi bi-people"></i></div><div><div class="stat-label">TOTAL STUDENTS</div><div class="stat-number" th:text="${totalStudents}">0</div></div></div></div>
+<div class="col-sm-6 col-lg-8"><div class="tip-card h-100"><b>Learning by building</b><span class="text-secondary small">Spring Boot · Maven · Thymeleaf · Spring Data JPA · H2 database</span></div></div></div>
+<section class="content-card"><div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+<div><h2 class="section-title mb-1">All students</h2><p class="text-secondary small mb-0">Search by student name or email.</p></div>
+<form class="d-flex search-form" method="get" th:action="@{/}"><input class="form-control" name="search" placeholder="Search students..." th:value="${search}">
+<button class="btn btn-outline-secondary ms-2"><i class="bi bi-search"></i></button><a class="btn btn-light ms-2" th:href="@{/}"><i class="bi bi-arrow-counterclockwise"></i></a></form></div>
+<div class="table-responsive"><table class="table align-middle student-table"><thead><tr><th>STUDENT</th><th>EMAIL</th><th>COURSE</th><th class="text-end">ACTIONS</th></tr></thead>
+<tbody><tr th:each="s:${students}"><td><div class="d-flex align-items-center gap-3"><div class="avatar" th:text="${#strings.substring(s.fullName,0,1).toUpperCase()}">S</div>
+<div><b th:text="${s.fullName}">Student</b><div class="text-secondary small" th:text="'ID #'+${s.id}">ID</div></div></div></td>
+<td th:text="${s.email}">email</td><td><span class="course-pill" th:text="${s.course}">Course</span></td><td class="text-end text-nowrap">
+<a class="btn btn-sm btn-light" th:href="@{/students/{id}/edit(id=${s.id})}"><i class="bi bi-pencil"></i></a>
+<form class="d-inline" method="post" th:action="@{/students/{id}/delete(id=${s.id})}" onsubmit="return confirm('Delete this student?')"><button class="btn btn-sm btn-light text-danger"><i class="bi bi-trash"></i></button></form></td></tr>
+<tr th:if="${#lists.isEmpty(students)}"><td colspan="4" class="empty-state"><i class="bi bi-person-plus"></i><div class="fw-semibold mt-2">No students found</div><div class="small text-secondary">Add a student or try another search.</div></td></tr>
+</tbody></table></div><div class="small text-secondary" th:text="'Showing '+${#lists.size(students)}+' student(s)'">Showing 0</div></section>
+</main><footer th:replace="~{fragments/layout :: footer}"></footer><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script></body></html>
