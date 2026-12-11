@@ -1,0 +1,11 @@
+<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title th:text="${title}+' | FOMA Students'">FOMA Students</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link rel="stylesheet" th:href="@{/css/app.css}"></head><body>
+<nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark app-navbar"><div class="container">
+<a class="navbar-brand fw-bold" th:href="@{/}"><span class="brand-mark">F</span> FOMA <span class="brand-light">ACADEMY</span></a>
+<span class="navbar-text text-white-50 small">STUDENT MANAGEMENT</span></div></nav>
+<footer th:fragment="footer" class="container py-4 text-center text-secondary small">Foundation of Mastering Automation · <a href="https://foma.life">foma.life</a></footer>
+</body></html>
