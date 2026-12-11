@@ -338,6 +338,180 @@ For a protected Nexus repository, configure a matching read-only server credenti
 | Release redeploy is rejected | Publish a new version; release repositories should not allow overwriting an existing release |
 | Port 8081 is occupied | Change the host-side port in the `docker run -p` option and update `NEXUS_URL` accordingly |
 
+
+### Detailed troubleshooting: Maven tests and Nexus deployment
+
+#### A. Spring Boot test fails while creating `entityManagerFactory`
+
+A common error is:
+
+```text
+Failed to load ApplicationContext
+Unable to determine Dialect without JDBC metadata
+please set 'jakarta.persistence.jdbc.url'
+```
+
+This usually means Hibernate could not obtain JDBC connection metadata. For this project, check the H2 dependency and the active datasource configuration before changing Hibernate dialect settings.
+
+1. Confirm H2 is declared in `pom.xml`:
+
+   ```xml
+   <dependency>
+     <groupId>com.h2database</groupId>
+     <artifactId>h2</artifactId>
+     <scope>runtime</scope>
+   </dependency>
+   ```
+
+2. Confirm the default `src/main/resources/application.properties` includes a valid H2 configuration:
+
+   ```properties
+   spring.datasource.url=jdbc:h2:file:./data/studentdb
+   spring.datasource.driver-class-name=org.h2.Driver
+   spring.datasource.username=sa
+   spring.datasource.password=
+   spring.jpa.hibernate.ddl-auto=update
+   ```
+
+3. Inspect any alternate profile configuration, such as `application-mysql.properties`, and check whether an environment variable or active profile is overriding the default datasource:
+
+   ```bash
+   cat src/main/resources/application-mysql.properties
+   env | grep -E 'SPRING_DATASOURCE|SPRING_PROFILES_ACTIVE|SPRING_CONFIG'
+   ```
+
+4. Confirm Maven resolves H2:
+
+   ```bash
+   mvn dependency:tree -Dincludes=com.h2database:h2
+   ```
+
+   The output should include `com.h2database:h2`.
+
+5. Inspect the test report for the first meaningful `Caused by:` entry:
+
+   ```bash
+   sed -n '1,100p' target/surefire-reports/life.foma.students.StudentManagementApplicationTests.txt
+   grep -n -i -E 'jdbc|datasource|h2|mysql|connection|url|caused by' target/surefire-reports/*.txt
+   ```
+
+For a test that should always use an isolated in-memory H2 database, explicitly configure the test datasource:
+
+```java
+package life.foma.students;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:testdb",
+    "spring.datasource.driver-class-name=org.h2.Driver",
+    "spring.datasource.username=sa",
+    "spring.datasource.password="
+})
+class StudentManagementApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+}
+```
+
+Then run:
+
+```bash
+mvn clean test
+```
+
+The in-memory database is for the test context; it does not replace the application's normal file-based H2 configuration. Do not add a hard-coded Hibernate dialect as a substitute for fixing a missing or invalid JDBC URL. Do not skip tests as the normal solution. If a temporary demonstration requires packaging despite a known test failure, `mvn clean deploy -DskipTests` skips test execution and must be clearly treated as a temporary workaround, not a successful test run.
+
+#### B. Maven treats `${env.NEXUS_URL}` as literal text
+
+Error example:
+
+```text
+Cannot access ${env.NEXUS_URL}/repository/maven-releases/
+Unsupported transport protocol
+```
+
+The environment variable is not set in the terminal session running Maven. Set and verify it in that same terminal:
+
+```bash
+export NEXUS_URL=http://localhost:8081
+echo "$NEXUS_URL"
+```
+
+The output should be `http://localhost:8081`. Confirm Nexus is running and reachable:
+
+```bash
+sudo docker ps
+curl -I http://localhost:8081
+```
+
+Then retry:
+
+```bash
+mvn clean deploy
+```
+
+If Maven runs in a different container or on another machine, use a Nexus hostname or IP reachable from that environment instead of `localhost`. The export applies only to the current shell session; add it to a suitable shell profile only if a persistent setting is wanted.
+
+#### C. Nexus returns HTTP 401 or 403
+
+- **401 Unauthorized:** check the username and password in `~/.m2/settings.xml`.
+- **403 Forbidden:** check the Nexus deployment user's role and repository privileges.
+- The `<server><id>` values in `settings.xml` must exactly match `nexus-releases` and `nexus-snapshots` in `pom.xml`.
+- Use a dedicated deployment account, not the Nexus administrator account.
+- Protect the credentials file with `chmod 600 ~/.m2/settings.xml`; never commit real credentials.
+
+#### D. Nexus returns HTTP 409: release asset already exists
+
+Error example:
+
+```text
+status: 409
+cannot be updated as asset already exists and redeploy is not allowed
+```
+
+This is expected when the same release version has already been published and the Nexus release repository uses the recommended `Disable redeploy` policy. It means Maven reached Nexus, but Nexus correctly refused to overwrite an immutable release.
+
+Check the current version in `pom.xml`. For a new release, increment it (for example, `1.0.0` → `1.0.1`) and deploy again:
+
+```bash
+# Edit pom.xml and change the project version to 1.0.1
+mvn clean deploy
+```
+
+For ongoing development, use a snapshot version such as `1.0.1-SNAPSHOT`; Maven will route it to the configured `maven-snapshots` repository:
+
+```bash
+# Edit pom.xml and set the project version to 1.0.1-SNAPSHOT
+mvn clean deploy
+```
+
+Keep release redeployment disabled for release repositories. Do not delete or overwrite an existing release merely to make the upload succeed. Use a new version for each release.
+
+#### E. Recommended diagnostic sequence
+
+When publishing fails, diagnose in this order:
+
+```bash
+# 1. Run tests first
+mvn clean test
+
+# 2. Confirm Nexus is running
+sudo docker ps
+
+# 3. Set and verify the Nexus URL in this shell
+export NEXUS_URL=http://localhost:8081
+echo "$NEXUS_URL"
+
+# 4. Publish only after tests pass and Nexus is reachable
+mvn clean deploy
+```
+
+Read the first meaningful error in the Maven output. A test failure, a connection/configuration error, an authentication/authorization error, and an HTTP 409 version conflict are different problems and require different fixes.
+
 ## 11. Classroom learning outcomes
 
 Learners should be able to explain and demonstrate:
