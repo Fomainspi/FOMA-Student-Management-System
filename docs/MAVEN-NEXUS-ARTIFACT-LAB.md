@@ -4,7 +4,7 @@ This lab extends the FOMA Student Management Web project: build an executable Sp
 
 ## 1. Prerequisites and installation (Ubuntu 22.04/24.04)
 
-Use an Ubuntu machine or Ubuntu on WSL2. These commands install Java 17, Maven, Docker Engine and the Docker Compose plugin. Run the commands in order.
+Use an Ubuntu machine or Ubuntu on WSL2. These commands install Java 17, Maven and Docker Engine. Run the commands in order.
 
 ### Update Ubuntu
 
@@ -33,7 +33,7 @@ mvn -version
 
 Maven should report its version and show that it is using Java 17. If it reports a different Java version, check `java -version` and `echo $JAVA_HOME`.
 
-### Install Docker Engine and Docker Compose plugin (official Docker APT repository)
+### Install Docker Engine (official Docker APT repository)
 
 Remove conflicting distribution packages if they are installed. This does not delete Docker volumes, but do not remove packages on a machine with a managed Docker installation unless you understand its setup:
 
@@ -59,7 +59,7 @@ sudo apt update
 Install Docker Engine, CLI, container runtime, Buildx and Compose plugin:
 
 ```bash
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 ```
 
 Enable and start Docker:
@@ -69,11 +69,10 @@ sudo systemctl enable --now docker
 sudo systemctl status docker
 ```
 
-Verify Docker and Compose:
+Verify Docker:
 
 ```bash
 sudo docker --version
-sudo docker compose version
 sudo docker run hello-world
 ```
 
@@ -92,10 +91,9 @@ java -version
 javac -version
 mvn -version
 docker --version
-docker compose version
 ```
 
-You should have Java 17+, Maven, Docker Engine and the Docker Compose plugin before continuing. Keep your Ubuntu installation and Docker packages updated.
+You should have Java 17+, Maven and Docker Engine before continuing. Keep your Ubuntu installation and Docker packages updated.
 
 ### Resource and port checks
 
@@ -104,46 +102,83 @@ You should have Java 17+, Maven, Docker Engine and the Docker Compose plugin bef
 - Check port usage with `sudo ss -ltnp | grep -E ':8080|:8081'`.
 - If using WSL2, run Docker commands in the Ubuntu environment where Docker Engine is installed and make sure systemd is enabled if you plan to use `systemctl`.
 
-## 2. Start Nexus Repository Manager in Docker
+## 2. Start Nexus Repository Manager directly with Docker
 
-From the project root:
+No Docker Compose file is used in this lab. Run Nexus as a standalone Docker container.
+
+Pull the official Nexus image:
 
 ```bash
-docker compose up -d
-docker compose ps
-docker compose logs -f nexus
+sudo docker pull sonatype/nexus3:latest
 ```
 
-The first startup can take several minutes. Wait for the log to report that Nexus is started, then open:
+Create a named volume so Nexus data survives container removal or recreation:
 
-- http://localhost:8081
+```bash
+sudo docker volume create nexus-data
+```
+
+Start Nexus:
+
+```bash
+sudo docker run -d \
+  --name nexus \
+  --restart unless-stopped \
+  -p 8081:8081 \
+  --ulimit nofile=65536:65536 \
+  -v nexus-data:/nexus-data \
+  sonatype/nexus3:latest
+```
+
+Check the container and follow its startup logs:
+
+```bash
+sudo docker ps
+sudo docker logs -f nexus
+```
+
+The first startup can take several minutes. Once initialized, open http://localhost:8081.
 
 Get the initial administrator password:
 
 ```bash
-docker exec nexus cat /nexus-data/admin.password
+sudo docker exec nexus cat /nexus-data/admin.password
 ```
 
 Sign in as `admin` with that password. Complete the setup wizard and change the password. Do not use the administrator account for routine Maven deployments.
 
-The Compose file creates a persistent named volume called `nexus-data`. Container recreation does not remove that volume. Do not run `docker compose down -v` unless you intentionally want to delete Nexus data.
-
-Useful container commands:
+Useful Docker container commands:
 
 ```bash
-docker compose ps
-docker compose logs -f nexus
-docker compose stop
-docker compose start
-docker compose restart
-docker compose down
-docker volume ls
-docker volume inspect nexus-data
+sudo docker ps
+sudo docker logs -f nexus
+sudo docker stop nexus
+sudo docker start nexus
+sudo docker restart nexus
+sudo docker inspect nexus
+sudo docker volume ls
+sudo docker volume inspect nexus-data
 ```
 
-Nexus uses host port 8081. Jenkins can continue using host port 8080. If another application already uses 8081, change the left side of the Compose port mapping, for example `8082:8081`, and use that host port in the browser and Maven URL.
+To remove and recreate only the container (for example, after changing the image), preserve the data volume:
 
-**Network safety:** this lab mapping publishes Nexus on the host network. For a personal workstation, restrict access with your firewall and do not expose Nexus directly to the public internet. For remote access, use a protected private network or HTTPS reverse proxy.
+```bash
+sudo docker stop nexus
+sudo docker rm nexus
+sudo docker run -d \
+  --name nexus \
+  --restart unless-stopped \
+  -p 8081:8081 \
+  --ulimit nofile=65536:65536 \
+  -v nexus-data:/nexus-data \
+  sonatype/nexus3:latest
+```
+
+**Do not run `sudo docker volume rm nexus-data`** unless you intentionally want to delete all Nexus data. Removing the container does not remove the named volume.
+
+Nexus uses host port 8081. Jenkins can continue using host port 8080. If another application already uses 8081, change the host-side port mapping, for example `-p 8082:8081`, and use that host port in the browser and Maven URL.
+
+**Network safety:** this lab publishes Nexus on the host network. Restrict access with your firewall and do not expose Nexus directly to the public internet. For remote access, use a protected private network or HTTPS reverse proxy.
 
 ## 3. Create Maven hosted repositories in Nexus
 
@@ -294,7 +329,7 @@ For a protected Nexus repository, configure a matching read-only server credenti
 
 | Symptom | What to check |
 |---|---|
-| Nexus page does not load | `docker compose ps`, `docker compose logs -f nexus`, and whether host port 8081 is free |
+| Nexus page does not load | `sudo docker ps`, `sudo docker logs -f nexus`, and whether host port 8081 is free |
 | Nexus is still starting | Wait and inspect container logs; first startup takes time |
 | Permission denied on Nexus data | Check Docker volume ownership and container logs; do not randomly chmod the mounted data directory |
 | Maven returns 401 | Check deployment username/password and matching server IDs in `~/.m2/settings.xml` |
