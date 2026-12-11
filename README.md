@@ -6,14 +6,14 @@ A browser-based Java teaching project featuring student create/list/search/edit/
 
 - JDK 17+
 - Apache Maven 3.8+
-- Docker Engine with the Docker Compose plugin (for the Nexus lab)
+- Docker Engine (for the Nexus lab)
 - Internet access on the first build to download dependencies
 
 Check: `java -version`, `mvn -version`, `docker --version` and `docker compose version`.
 
 ## Requirements and Ubuntu installation
 
-Recommended environment: Ubuntu 22.04/24.04 (including Ubuntu on WSL2), JDK 17+, Maven, Docker Engine and the Docker Compose plugin. Nexus works best when Docker has at least 4 GB RAM available. Ensure host port 8081 is free; Jenkins may continue using 8080.
+Recommended environment: Ubuntu 22.04/24.04 (including Ubuntu on WSL2), JDK 17+, Maven and Docker Engine. Nexus works best when Docker has at least 4 GB RAM available. Ensure host port 8081 is free; Jenkins may continue using 8080.
 
 ### Install Java 17
 
@@ -33,7 +33,7 @@ mvn -version
 
 Confirm Maven is using Java 17.
 
-### Install Docker Engine and Docker Compose plugin
+### Install Docker Engine
 
 Install prerequisites:
 
@@ -55,7 +55,7 @@ echo \
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
 sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 sudo systemctl enable --now docker
 ```
 
@@ -63,7 +63,6 @@ Verify installation:
 
 ```bash
 sudo docker --version
-sudo docker compose version
 sudo docker run hello-world
 ```
 
@@ -106,19 +105,38 @@ Open **http://localhost:8082**. Stop with Ctrl+C. Data is stored in the local H2
 
 ## Nexus Repository with Docker
 
-The project includes `compose.yaml` to run Sonatype Nexus Repository Manager in a Docker container with persistent storage.
+Run Sonatype Nexus Repository Manager directly as a Docker container. No Docker Compose file is required.
 
-Start Nexus:
+Pull the image and create a persistent volume:
 
 ```bash
-docker compose up -d
-docker compose logs -f nexus
+sudo docker pull sonatype/nexus3:latest
+sudo docker volume create nexus-data
+```
+
+Start the Nexus container:
+
+```bash
+sudo docker run -d \\
+  --name nexus \\
+  --restart unless-stopped \\
+  -p 8081:8081 \\
+  --ulimit nofile=65536:65536 \\
+  -v nexus-data:/nexus-data \\
+  sonatype/nexus3:latest
+```
+
+Check startup:
+
+```bash
+sudo docker ps
+sudo docker logs -f nexus
 ```
 
 Access **http://localhost:8081**. Retrieve the initial admin password:
 
 ```bash
-docker exec nexus cat /nexus-data/admin.password
+sudo docker exec nexus cat /nexus-data/admin.password
 ```
 
 Complete the first-login setup in the browser. Create hosted Maven repositories named `maven-releases` (Release) and `maven-snapshots` (Snapshot). Create a dedicated deployment user and configure its credentials in your local `~/.m2/settings.xml`; never commit credentials.
@@ -134,7 +152,7 @@ Version `1.0.0` is uploaded to `maven-releases`. A version ending in `-SNAPSHOT`
 
 **Complete hands-on guide:** [Maven JAR lifecycle and Nexus Repository lab](docs/MAVEN-NEXUS-ARTIFACT-LAB.md). It covers Docker setup, hosted repositories, Maven credentials, publishing, downloading and running the JAR retrieved from Nexus, troubleshooting and classroom outcomes.
 
-Keep the `nexus-data` Docker volume. Do not run `docker compose down -v` unless you intentionally want to delete Nexus data. Do not expose an unsecured Nexus instance directly to the public internet.
+Keep the `nexus-data` Docker volume. Removing the container does not delete this volume; do not run `docker volume rm nexus-data` unless you intentionally want to delete Nexus data. Manage the container with `sudo docker stop nexus`, `sudo docker start nexus`, and `sudo docker restart nexus`. Do not expose an unsecured Nexus instance directly to the public internet.
 
 ## Optional MySQL profile
 
@@ -149,8 +167,7 @@ Do not commit real credentials. H2 console is available locally at `/h2-console`
 ## Structure
 
 - `pom.xml` — Maven project configuration, dependencies and Nexus distribution management
-- `compose.yaml` — Nexus Repository Manager Docker deployment
-- `docs/MAVEN-NEXUS-ARTIFACT-LAB.md` — end-to-end artifact publishing and retrieval lab
+- - `docs/MAVEN-NEXUS-ARTIFACT-LAB.md` — end-to-end artifact publishing and retrieval lab
 - `src/main/java` — application, controller, model, repository and service
 - `src/main/resources/templates` — Thymeleaf browser pages
 - `src/main/resources/static` — CSS and static assets
@@ -164,7 +181,7 @@ Do not commit real credentials. H2 console is available locally at `/h2-console`
 2. Run `mvn clean`, `mvn test`, `mvn package`; inspect the `target/` folder.
 3. Start with `mvn spring-boot:run` and open the browser.
 4. Run the executable JAR using `java -jar`, without Maven.
-5. Start Nexus using Docker Compose and create hosted Maven release and snapshot repositories.
+5. Start Nexus directly with Docker and create hosted Maven release and snapshot repositories.
 6. Configure Maven credentials and publish the JAR with `mvn clean deploy`.
 7. Retrieve the versioned artifact from Nexus and run that downloaded JAR.
 8. Introduce Jenkins automation: checkout → test → package → publish to Nexus → deploy.
