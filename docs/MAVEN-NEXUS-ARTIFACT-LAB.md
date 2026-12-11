@@ -188,7 +188,7 @@ You can download the release JAR using Maven's dependency plugin:
 ```bash
 mvn org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get \
   -Dartifact=life.foma:student-management-web:1.0.0:jar \
-  -DremoteRepositories=foma-nexus::default::http://localhost:8081/repository/maven-releases/
+  -DremoteRepositories=nexus-releases::default::http://localhost:8081/repository/maven-releases/
 ```
 
 The artifact is stored in the local Maven repository under:
