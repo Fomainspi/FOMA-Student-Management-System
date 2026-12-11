@@ -3,13 +3,16 @@
 A browser-based Java teaching project featuring student create/list/search/edit/delete, a responsive Thymeleaf + Bootstrap UI, Spring Data JPA, validation, H2 local persistence, optional MySQL, and a Maven build.
 
 ## Requirements
+
 - JDK 17+
 - Apache Maven 3.8+
+- Docker Engine with the Docker Compose plugin (for the Nexus lab)
 - Internet access on the first build to download dependencies
 
-Check: `java -version` and `mvn -version`.
+Check: `java -version`, `mvn -version`, `docker --version` and `docker compose version`.
 
-## Start the web application
+## Start the web application with Maven
+
 From the folder containing `pom.xml`:
 
 ```bash
@@ -18,18 +21,63 @@ mvn test
 mvn spring-boot:run
 ```
 
-Then open **http://localhost:8080** in your browser.
+Then open **http://localhost:8080** in your browser. If port 8080 is already occupied, use:
 
-To build and run an executable JAR:
+```bash
+mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8082
+```
+
+## Build and run the executable JAR
+
+Build the application:
 
 ```bash
 mvn clean package
-java -jar target/student-management-web-1.0.0.jar
+ls -lh target/*.jar
 ```
 
-Stop with Ctrl+C. Data is stored in the local H2 database under `./data`.
+Run the packaged application directly with Java (without Maven):
+
+```bash
+java -jar target/student-management-web-1.0.0.jar --server.port=8082
+```
+
+Open **http://localhost:8082**. Stop with Ctrl+C. Data is stored in the local H2 database under `./data`.
+
+## Nexus Repository with Docker
+
+The project includes `compose.yaml` to run Sonatype Nexus Repository Manager in a Docker container with persistent storage.
+
+Start Nexus:
+
+```bash
+docker compose up -d
+docker compose logs -f nexus
+```
+
+Access **http://localhost:8081**. Retrieve the initial admin password:
+
+```bash
+docker exec nexus cat /nexus-data/admin.password
+```
+
+Complete the first-login setup in the browser. Create hosted Maven repositories named `maven-releases` (Release) and `maven-snapshots` (Snapshot). Create a dedicated deployment user and configure its credentials in your local `~/.m2/settings.xml`; never commit credentials.
+
+The Maven `pom.xml` is configured with `distributionManagement`. Set the Nexus base URL and publish:
+
+```bash
+export NEXUS_URL=http://localhost:8081
+mvn clean deploy
+```
+
+Version `1.0.0` is uploaded to `maven-releases`. A version ending in `-SNAPSHOT` is routed to `maven-snapshots`.
+
+**Complete hands-on guide:** [Maven JAR lifecycle and Nexus Repository lab](docs/MAVEN-NEXUS-ARTIFACT-LAB.md). It covers Docker setup, hosted repositories, Maven credentials, publishing, downloading and running the JAR retrieved from Nexus, troubleshooting and classroom outcomes.
+
+Keep the `nexus-data` Docker volume. Do not run `docker compose down -v` unless you intentionally want to delete Nexus data. Do not expose an unsecured Nexus instance directly to the public internet.
 
 ## Optional MySQL profile
+
 Create a database named `foma_students`, set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` environment variables, then run:
 
 ```bash
@@ -39,7 +87,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=mysql
 Do not commit real credentials. H2 console is available locally at `/h2-console` with JDBC URL `jdbc:h2:file:./data/studentdb`, username `sa`, and a blank password. Do not expose the H2 console publicly.
 
 ## Structure
-- `pom.xml` — Maven project configuration and dependencies
+
+- `pom.xml` — Maven project configuration, dependencies and Nexus distribution management
+- `compose.yaml` — Nexus Repository Manager Docker deployment
+- `docs/MAVEN-NEXUS-ARTIFACT-LAB.md` — end-to-end artifact publishing and retrieval lab
 - `src/main/java` — application, controller, model, repository and service
 - `src/main/resources/templates` — Thymeleaf browser pages
 - `src/main/resources/static` — CSS and static assets
@@ -48,15 +99,20 @@ Do not commit real credentials. H2 console is available locally at `/h2-console`
 - `target/` — generated build output
 
 ## Classroom sequence
+
 1. Inspect Maven coordinates, parent, properties, dependencies and plugins in `pom.xml`.
 2. Run `mvn clean`, `mvn test`, `mvn package`; inspect the `target/` folder.
 3. Start with `mvn spring-boot:run` and open the browser.
-4. Trace a request: browser → `StudentController` → `StudentService` → `StudentRepository` → H2.
-5. Explain the JPA entity and validation annotations.
-6. Add a field such as phone number end-to-end (entity, form, table).
-7. Introduce MySQL, Git, GitHub Actions/Jenkins, Docker and deployment.
+4. Run the executable JAR using `java -jar`, without Maven.
+5. Start Nexus using Docker Compose and create hosted Maven release and snapshot repositories.
+6. Configure Maven credentials and publish the JAR with `mvn clean deploy`.
+7. Retrieve the versioned artifact from Nexus and run that downloaded JAR.
+8. Introduce Jenkins automation: checkout → test → package → publish to Nexus → deploy.
+9. Trace a request: browser → `StudentController` → `StudentService` → `StudentRepository` → H2.
+10. Add a field such as phone number end-to-end (entity, form, table).
 
 ## Production hardening
-This is a teaching starter, not production-ready. Before public deployment, add authentication and role-based authorization, security/CSRF configuration, database migrations, backups, HTTPS, secrets management, audit logging and monitoring. Disable the H2 console outside local development.
+
+This is a teaching starter, not production-ready. Before public deployment, add authentication and role-based authorization, security/CSRF configuration, database migrations, backups, HTTPS, secrets management, audit logging and monitoring. Disable the H2 console outside local development. Protect Nexus with authentication, least-privilege roles, TLS, backups and network restrictions.
 
 **Foundation of Mastering Automation (FOMA)** · https://foma.life
