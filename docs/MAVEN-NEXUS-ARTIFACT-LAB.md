@@ -56,7 +56,7 @@ echo \
 sudo apt update
 ```
 
-Install Docker Engine, CLI, container runtime, Buildx and Compose plugin:
+Install Docker Engine, CLI, container runtime and Buildx:
 
 ```bash
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin
@@ -336,7 +336,7 @@ For a protected Nexus repository, configure a matching read-only server credenti
 | Maven returns 403 | Check Nexus role privileges for the target hosted repository |
 | Maven cannot connect | Check `NEXUS_URL`, port mapping, firewall and network reachability |
 | Release redeploy is rejected | Publish a new version; release repositories should not allow overwriting an existing release |
-| Port 8081 is occupied | Change the host port in `compose.yaml` and update `NEXUS_URL` accordingly |
+| Port 8081 is occupied | Change the host-side port in the `docker run -p` option and update `NEXUS_URL` accordingly |
 
 ## 11. Classroom learning outcomes
 
