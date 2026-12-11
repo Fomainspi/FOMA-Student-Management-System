@@ -11,6 +11,66 @@ A browser-based Java teaching project featuring student create/list/search/edit/
 
 Check: `java -version`, `mvn -version`, `docker --version` and `docker compose version`.
 
+## Requirements and Ubuntu installation
+
+Recommended environment: Ubuntu 22.04/24.04 (including Ubuntu on WSL2), JDK 17+, Maven, Docker Engine and the Docker Compose plugin. Nexus works best when Docker has at least 4 GB RAM available. Ensure host port 8081 is free; Jenkins may continue using 8080.
+
+### Install Java 17
+
+```bash
+sudo apt update
+sudo apt install -y openjdk-17-jdk
+java -version
+javac -version
+```
+
+### Install Maven
+
+```bash
+sudo apt install -y maven
+mvn -version
+```
+
+Confirm Maven is using Java 17.
+
+### Install Docker Engine and Docker Compose plugin
+
+Install prerequisites:
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl gnupg
+```
+
+Add Docker's official Ubuntu repository:
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+```
+
+Verify installation:
+
+```bash
+sudo docker --version
+sudo docker compose version
+sudo docker run hello-world
+```
+
+Optional convenience (trusted users only): `sudo usermod -aG docker "$USER"`, then log out and back in. The Docker group grants root-equivalent privileges.
+
+For the complete installation, Nexus setup, Maven credentials, artifact publishing and retrieval instructions, see [Maven JAR lifecycle and Nexus Repository lab](docs/MAVEN-NEXUS-ARTIFACT-LAB.md).
+
 ## Start the web application with Maven
 
 From the folder containing `pom.xml`:
